@@ -1,524 +1,454 @@
 -- ~/.config/swayimg/init.lua
--- Converted from the old INI-style `config` file.
--- Swayimg moved to Lua-based config around v5.0 — see CONFIG.md in the repo
--- and /usr/share/swayimg/example.lua for the canonical reference.
+-- Written against swayimg master (Nov 2026), Lua API "since 5.5/5.6":
+-- settings are FIELDS (swayimg.mode = "viewer"), not setter functions.
+-- Reference: /usr/share/swayimg/example.lua and CONFIG.md upstream.
 --
--- IMPORTANT CAVEATS (read before relying on this 1:1):
---  1. Colors: old format was #RRGGBBAA, new format is 0xAARRGGBB. Every
---     color below has been re-ordered accordingly.
---  2. Antialiasing: the old config let you pick an algorithm per mode
---     (none/box/bilinear/bicubic/mks13). The new API only exposes a
---     global on/off (swayimg.enable_antialiasing). "mks13" everywhere
---     collapses to just "on" — there's no way to pick the algorithm anymore.
---  3. Window `position = auto` (Sway/Hyprland absolute position) has no
---     Lua setter in the current API — it's now only a CLI flag (-P/--position).
---  4. Gallery tile "shadow" color has no equivalent function in the current
---     API (border/select/background colors exist, shadow doesn't).
---  5. The old info-scheme "+exif"/"+imagesize"/"+filesize" auto-expanding
---     group tags don't exist anymore — every line in the new text overlay
---     must name explicit {meta.Exif.X.Y} fields. I picked a couple of
---     common EXIF tags as a starting point; add more as you like.
---  6. There's no built-in `help`, `skip_file`, `pause` (slideshow), or bare
---     `zoom`/`mode`-toggle action anymore — I implemented small Lua
---     helper functions to replicate them as closely as possible.
---  7. You had "o" bound TWICE in your original [keys.viewer]: first to
---     next_frame, then later to "mode gallery". In an INI file the later
---     entry wins, so next_frame was actually already dead in your old
---     config. I preserved that same resolution below (o -> gallery mode).
---     Shift+o (prev_frame) was untouched by the collision and still works.
---     Say the word if you actually wanted o = next_frame instead.
+-- Not expressible in the current API (dropped):
+--   * window position = auto  -> CLI only: -P/--position
+--   * gallery thumbnail shadow color -> no field exists
+--   * per-mode antialiasing algorithm -> only global on/off (swayimg.antialiasing)
+
+local V = swayimg.viewer
+local S = swayimg.slideshow
+local G = swayimg.gallery
 
 --------------------------------------------------------------------------
--- Helper functions (things the old action-string system did for free)
+-- Helpers
 --------------------------------------------------------------------------
-
-local aa_enabled = true
-local function toggle_antialiasing()
-	aa_enabled = not aa_enabled
-	swayimg.enable_antialiasing(aa_enabled)
-end
-
 local function toggle_info()
-	if swayimg.text.visible() then
-		swayimg.text.hide()
-	else
-		swayimg.text.show()
-	end
+	swayimg.text.visible = not swayimg.text.visible
 end
 
 local function toggle_fullscreen()
-	swayimg.set_fullscreen() -- no arg = toggle
+	swayimg.fullscreen = not swayimg.fullscreen
 end
 
--- Move the image by a percentage of the window size (old "step_* N")
-local function step_image(mode, dx_percent, dy_percent)
+local function toggle_antialiasing()
+	swayimg.antialiasing = not swayimg.antialiasing
+end
+
+-- Pan by a percentage of the window. Sign convention matches upstream's
+-- default arrow keys: "up" shows the upper part of the image.
+local function pan(mode, dx_pct, dy_pct)
 	local wnd = swayimg.get_window_size()
 	local pos = mode.get_position()
-	local dx = math.floor(wnd.width * dx_percent / 100)
-	local dy = math.floor(wnd.height * dy_percent / 100)
-	mode.set_abs_position(pos.x + dx, pos.y + dy)
+	mode.set_abs_position(pos.x + math.floor(wnd.width * dx_pct / 100), pos.y + math.floor(wnd.height * dy_pct / 100))
 end
 
--- Zoom by a percentage step, optionally anchored at the mouse pointer
-local function zoom_step(mode, delta_percent, at_mouse)
-	local scale = mode.get_scale()
-	scale = scale + scale * delta_percent / 100
+local function zoom(mode, pct, at_mouse)
+	local s = mode.scale
+	s = s + s * pct / 100
 	if at_mouse then
-		local p = swayimg.get_mouse_pos()
-		mode.set_abs_scale(scale, p.x, p.y)
+		local m = swayimg.get_mouse_pos()
+		mode.set_abs_scale(s, m.x, m.y)
 	else
-		mode.set_abs_scale(scale)
+		mode.set_abs_scale(s)
 	end
 end
 
--- Cycle through fixed scales (approximates the old bare "zoom" action)
+-- step through animation frames (stops animation), wraps around
+local function step_frame(mode, delta)
+	local img = mode.get_image()
+	if not img or img.frames <= 1 then
+		return
+	end
+	mode.frame = (mode.frame + delta) % img.frames
+end
+
 local scale_cycle = { "optimal", "fit", "fill", "real" }
 local scale_idx = 1
 local function cycle_scale()
-	scale_idx = (scale_idx % #scale_cycle) + 1
-	swayimg.viewer.set_fix_scale(scale_cycle[scale_idx])
+	scale_idx = scale_idx % #scale_cycle + 1
+	V.set_fix_scale(scale_cycle[scale_idx])
+	swayimg.text.status = "Scale: " .. scale_cycle[scale_idx]
 end
 
--- Remove current file from the list only (old "skip_file")
+-- remove from list only (old skip_file)
 local function skip_file(mode)
-	local image = mode.get_image()
-	if image then
-		mode.switch_image("next")
-		swayimg.imagelist.remove(image.path)
+	local img = mode.get_image()
+	if img then
+		swayimg.imagelist.remove(img.path)
 	end
 end
 
--- Delete current file from disk + list (old "exec rm -f '%' ...; skip_file")
+-- delete from disk + list
 local function delete_file(mode)
-	local image = mode.get_image()
-	if image then
-		local path = image.path
-		mode.switch_image("next")
-		os.remove(path)
-		swayimg.imagelist.remove(path)
-		swayimg.text.set_status("File removed: " .. path)
+	local img = mode.get_image()
+	if not img then
+		return
+	end
+	local ok, err = os.remove(img.path)
+	if ok then
+		swayimg.imagelist.remove(img.path)
+		swayimg.text.status = "File removed: " .. img.path
+	else
+		swayimg.text.status = "Delete failed: " .. tostring(err)
 	end
 end
 
--- Slideshow pause/resume (undocumented whether timeout=0 truly "pauses" —
--- flagging this as a best-effort guess, test it before relying on it)
+-- slideshow pause: timeout 0 disarms the timer; reload() re-arms it
 local slideshow_time = 3
 local slideshow_paused = false
 local function toggle_slideshow_pause()
 	slideshow_paused = not slideshow_paused
-	swayimg.slideshow.set_timeout(slideshow_paused and 0 or slideshow_time)
+	S.timeout = slideshow_paused and 0 or slideshow_time
+	S.reload()
+	swayimg.text.status = slideshow_paused and "Paused" or "Resumed"
 end
 
 local function thumb_step(delta)
-	local sz = swayimg.gallery.get_thumb_size()
-	swayimg.gallery.set_thumb_size(sz + delta)
+	G.thumb_size = math.max(G.thumb_size + delta, 20)
 end
 
 --------------------------------------------------------------------------
--- [general]
+-- General
 --------------------------------------------------------------------------
-swayimg.set_mode("viewer") -- mode at startup
-swayimg.set_window_size(1280, 720) -- window size
--- position = auto  -> no Lua setter currently; use -P/--position on the CLI
-swayimg.enable_overlay(false) -- Sway/Hyprland overlay window
-swayimg.enable_decoration(false) -- window decoration
-swayimg.set_appid("swayimg") -- app_id / window class
--- sigusr1/sigusr2 are now bound per-mode; wiring them for viewer mode:
-swayimg.viewer.on_signal("USR1", function()
-	swayimg.viewer.reload()
-end)
-swayimg.viewer.on_signal("USR2", function()
-	swayimg.viewer.switch_image("next")
-end)
--- NOTE: old `scale = 1.0` under [general] had no documented meaning in the
--- current schema either (not a real key in upstream's own example config),
--- so it's dropped rather than guessed at.
+swayimg.mode = "viewer"
+swayimg.set_window_size(1280, 720)
+swayimg.overlay = false
+swayimg.decoration = false
+swayimg.appid = "swayimg"
+swayimg.antialiasing = true
 
 --------------------------------------------------------------------------
--- [viewer]
+-- Image list
 --------------------------------------------------------------------------
-swayimg.viewer.set_window_background(0xff000000) -- #000000ff -> 0xff000000
--- transparency = grid -> chessboard is swayimg's default; giving it
--- explicit values so it's not left to chance:
-swayimg.viewer.set_image_chessboard(20, 0xff333333, 0xff4c4c4c)
-swayimg.viewer.set_default_scale("optimal")
-swayimg.viewer.set_default_position("center")
-swayimg.enable_antialiasing(true) -- was per-mode "mks13", now global (see caveat #2)
-swayimg.viewer.enable_loop(true)
-swayimg.viewer.limit_history(1)
-swayimg.viewer.limit_preload(1)
+swayimg.imagelist.order = "alpha"
+swayimg.imagelist.reverse = false
+swayimg.imagelist.recursive = false
+swayimg.imagelist.adjacent = false
+swayimg.imagelist.fsmon = true
 
 --------------------------------------------------------------------------
--- [slideshow]
+-- Text overlay
 --------------------------------------------------------------------------
-swayimg.slideshow.set_timeout(3)
-swayimg.slideshow.set_window_background("auto")
-swayimg.slideshow.set_image_background(0xff000000) -- #121212ff -> 0xff121212
-swayimg.slideshow.set_default_scale("fit")
-swayimg.slideshow.set_default_position("center")
--- antialiasing already set globally above
+swayimg.text.visible = true
+swayimg.text.font = "monospace"
+swayimg.text.size = 12
+swayimg.text.padding = 10
+swayimg.text.color = 0xffd1d1d1
+swayimg.text.shadow = 0xd0000000
+swayimg.text.background = 0x00000000
+swayimg.text.timeout = 5
+swayimg.text.status_timeout = 3
 
 --------------------------------------------------------------------------
--- [gallery]
+-- Viewer
 --------------------------------------------------------------------------
-swayimg.gallery.set_thumb_size(200)
-swayimg.gallery.limit_cache(100)
-swayimg.gallery.enable_preload(false)
-swayimg.gallery.enable_pstore(false)
-swayimg.gallery.set_aspect("fill")
--- antialiasing already set globally above
-swayimg.gallery.set_window_color(0xff121212) -- #121212ff -> 0xff121212
-swayimg.gallery.set_unselected_color(0xff202020) -- #202020ff -> 0xff202020
-swayimg.gallery.set_selected_color(0xff404040) -- #404040ff -> 0xff404040
-swayimg.gallery.set_border_color(0xff000000) -- #000000ff -> 0xff000000
--- shadow = #000000ff -> no equivalent function currently exists (caveat #4)
+V.default_scale = "optimal"
+V.default_position = "center"
+V.drag_button = "MouseLeft"
+V.loop = true
+V.history = 1
+V.preload = 1
+V.set_window_background(0xff000000)
+V.set_image_chessboard(20, 0xff333333, 0xff4c4c4c)
+V.text = {
+	topleft = {
+		"{name}",
+		"{format}",
+		"{sizehr} ({size} bytes)",
+		"{frame.width}x{frame.height}",
+		"{meta.Exif.Photo.DateTimeOriginal}",
+		"{meta.Exif.Image.Model}",
+	},
+	topright = { "{list.index} of {list.total}" },
+	bottomleft = {
+		"Scale: {scale}",
+		"Frame: {frame.index} of {frame.total}",
+	},
+}
 
---------------------------------------------------------------------------
--- [list]
---------------------------------------------------------------------------
-swayimg.imagelist.set_order("alpha")
-swayimg.imagelist.enable_reverse(false)
-swayimg.imagelist.enable_recursive(false)
-swayimg.imagelist.enable_adjacent(false)
-swayimg.imagelist.enable_fsmon(true)
+V.on_signal("USR1", function()
+	V.reload()
+end)
+V.on_signal("USR2", function()
+	V.open("next")
+end)
 
---------------------------------------------------------------------------
--- [font]
---------------------------------------------------------------------------
-swayimg.text.set_font("monospace")
-swayimg.text.set_size(12)
-swayimg.text.set_foreground(0xffd1d1d1) -- #d1d1d1ff -> 0xffd1d1d1
-swayimg.text.set_shadow(0xd0000000) -- #000000d0 -> 0xd0000000
-swayimg.text.set_background(0x00000000) -- #00000000 -> 0x00000000
+-- navigation
+V.on_key("Home", function()
+	V.open("first")
+end)
+V.on_key("End", function()
+	V.open("last")
+end)
+V.on_key("Prior", function()
+	V.open("prev")
+end)
+V.on_key("Next", function()
+	V.open("next")
+end)
+V.on_key("space", function()
+	V.open("next")
+end)
+V.on_key("h", function()
+	V.open("next")
+end)
+V.on_key("l", function()
+	V.open("prev")
+end)
+V.on_key("Shift+r", function()
+	V.open("random")
+end)
+V.on_key("d", function()
+	V.open("next_dir")
+end)
+V.on_key("Shift+d", function()
+	V.open("prev_dir")
+end)
 
---------------------------------------------------------------------------
--- [info] / [info.viewer] / [info.slideshow] / [info.gallery]
---------------------------------------------------------------------------
-swayimg.text.set_padding(10)
-swayimg.text.set_timeout(5) -- info_timeout
-swayimg.text.set_status_timeout(3) -- status_timeout
-swayimg.on_initialized(function()
-	swayimg.text.show()
-end) -- show = yes
+-- frames / animation
+V.on_key("Shift+o", function()
+	step_frame(V, -1)
+end)
+V.on_key("n", function()
+	V.animation = not V.animation
+end)
 
--- info.viewer: top_left = +name,+format,+filesize,+imagesize,+exif
-swayimg.viewer.set_text("topleft", {
-	"{name}",
-	"{format}",
-	"{sizehr} ({size} bytes)",
-	"{frame.width}x{frame.height}",
-	"{meta.Exif.Photo.DateTimeOriginal}",
-	"{meta.Exif.Image.Model}",
-})
--- info.viewer: top_right = index
-swayimg.viewer.set_text("topright", { "{list.index} of {list.total}" })
--- info.viewer: bottom_left = scale,frame
-swayimg.viewer.set_text("bottomleft", {
-	"Scale: {scale}",
-	"Frame: {frame.index} of {frame.total}",
-})
--- info.viewer: bottom_right = status -> the status message is shown via
--- swayimg.text.set_status()/set_status_timeout() automatically; there's
--- no separate template slot for it to assign here.
+-- modes
+V.on_key("o", function()
+	swayimg.mode = "gallery"
+end)
+V.on_key("s", function()
+	swayimg.mode = "slideshow"
+end)
 
--- info.slideshow: top_left/top_right/bottom_left = none (leave unset)
--- info.slideshow: bottom_right = dir,status
-swayimg.slideshow.set_text("bottomright", { "{dir}" })
+-- zoom / scale
+V.on_key("k", function()
+	zoom(V, 10)
+end)
+V.on_key("j", function()
+	zoom(V, -10)
+end)
+V.on_key("equal", function()
+	zoom(V, 10)
+end)
+V.on_key("w", function()
+	V.set_fix_scale("width")
+end)
+V.on_key("Shift+w", function()
+	V.set_fix_scale("height")
+end)
+V.on_key("z", function()
+	V.set_fix_scale("fit")
+end)
+V.on_key("Shift+z", function()
+	V.set_fix_scale("fill")
+end)
+V.on_key("0", function()
+	V.set_fix_scale("real")
+end)
+V.on_key("BackSpace", function()
+	V.set_fix_scale("optimal")
+end)
+V.on_key("Alt+s", cycle_scale)
 
--- info.gallery: top_left = none
--- info.gallery: top_right = index
-swayimg.gallery.set_text("topright", { "{list.index} of {list.total}" })
--- info.gallery: bottom_left = none
--- info.gallery: bottom_right = name,status
-swayimg.gallery.set_text("bottomright", { "{name}" })
+-- pan
+V.on_key({ "Left", "Shift+h" }, function()
+	pan(V, 10, 0)
+end)
+V.on_key({ "Right", "Shift+l" }, function()
+	pan(V, -10, 0)
+end)
+V.on_key({ "Up", "Shift+k" }, function()
+	pan(V, 0, 10)
+end)
+V.on_key({ "Down", "Shift+j" }, function()
+	pan(V, 0, -10)
+end)
 
---------------------------------------------------------------------------
--- [keys.viewer]
---------------------------------------------------------------------------
--- F1 = help  -> no built-in help overlay function currently exposed, omitted
+-- transform
+V.on_key("bracketleft", function()
+	V.rotate(270)
+end)
+V.on_key("bracketright", function()
+	V.rotate(90)
+end)
+V.on_key("m", function()
+	V.flip_vertical()
+end)
+V.on_key("Shift+m", function()
+	V.flip_horizontal()
+end)
 
-swayimg.viewer.on_key("Home", function()
-	swayimg.viewer.switch_image("first")
+-- misc
+V.on_key("f", toggle_fullscreen)
+V.on_key("a", toggle_antialiasing)
+V.on_key("r", function()
+	V.reload()
 end)
-swayimg.viewer.on_key("End", function()
-	swayimg.viewer.switch_image("last")
+V.on_key("i", toggle_info)
+V.on_key("c", function()
+	skip_file(V)
 end)
-swayimg.viewer.on_key("Prior", function()
-	swayimg.viewer.switch_image("prev")
+V.on_key("Shift+Delete", function()
+	delete_file(V)
 end)
-swayimg.viewer.on_key("Next", function()
-	swayimg.viewer.switch_image("next")
-end)
-swayimg.viewer.on_key("Space", function()
-	swayimg.viewer.switch_image("next")
-end)
-swayimg.viewer.on_key("Shift+r", function()
-	swayimg.viewer.switch_image("random")
-end)
-swayimg.viewer.on_key("Shift+d", function()
-	swayimg.viewer.switch_image("prev_dir")
-end)
-swayimg.viewer.on_key("d", function()
-	swayimg.viewer.switch_image("next_dir")
-end)
-swayimg.viewer.on_key("Shift+o", function()
-	swayimg.viewer.prev_frame()
-end)
-swayimg.viewer.on_key("c", function()
-	skip_file(swayimg.viewer)
-end)
-swayimg.viewer.on_key("s", function()
-	swayimg.set_mode("slideshow")
-end)
-swayimg.viewer.on_key("n", function()
-	swayimg.viewer.set_animation()
-end) -- toggle
-swayimg.viewer.on_key("f", toggle_fullscreen)
-swayimg.viewer.on_key("h", function()
-	swayimg.viewer.switch_image("next")
-end)
-swayimg.viewer.on_key("l", function()
-	swayimg.viewer.switch_image("prev")
-end)
-swayimg.viewer.on_key("k", function()
-	zoom_step(swayimg.viewer, 10)
-end)
-swayimg.viewer.on_key("j", function()
-	zoom_step(swayimg.viewer, -10)
-end)
-swayimg.viewer.on_key("Shift+h", function()
-	step_image(swayimg.viewer, -10, 0)
-end)
-swayimg.viewer.on_key("Shift+j", function()
-	step_image(swayimg.viewer, 0, 10)
-end)
-swayimg.viewer.on_key("Shift+k", function()
-	step_image(swayimg.viewer, 0, -10)
-end)
-swayimg.viewer.on_key("Shift+l", function()
-	step_image(swayimg.viewer, 10, 0)
-end)
--- o = mode gallery  (this OVERWROTE next_frame in your original file — see caveat #7)
-swayimg.viewer.on_key("o", function()
-	swayimg.set_mode("gallery")
-end)
-swayimg.viewer.on_key("Left", function()
-	step_image(swayimg.viewer, -10, 0)
-end)
-swayimg.viewer.on_key("Right", function()
-	step_image(swayimg.viewer, 10, 0)
-end)
-swayimg.viewer.on_key("Up", function()
-	step_image(swayimg.viewer, 0, -10)
-end)
-swayimg.viewer.on_key("Down", function()
-	step_image(swayimg.viewer, 0, 10)
-end)
-swayimg.viewer.on_key("Equal", function()
-	zoom_step(swayimg.viewer, 10)
-end)
-swayimg.viewer.on_key("w", function()
-	swayimg.viewer.set_fix_scale("width")
-end)
-swayimg.viewer.on_key("Shift+w", function()
-	swayimg.viewer.set_fix_scale("height")
-end)
-swayimg.viewer.on_key("z", function()
-	swayimg.viewer.set_fix_scale("fit")
-end)
-swayimg.viewer.on_key("Shift+z", function()
-	swayimg.viewer.set_fix_scale("fill")
-end)
-swayimg.viewer.on_key("0", function()
-	swayimg.viewer.set_fix_scale("real")
-end)
-swayimg.viewer.on_key("BackSpace", function()
-	swayimg.viewer.set_fix_scale("optimal")
-end)
-swayimg.viewer.on_key("Alt+s", cycle_scale) -- best-effort stand-in for bare "zoom"
-swayimg.viewer.on_key("bracketleft", function()
-	swayimg.viewer.rotate(270)
-end) -- rotate_left
-swayimg.viewer.on_key("bracketright", function()
-	swayimg.viewer.rotate(90)
-end) -- rotate_right
-swayimg.viewer.on_key("m", function()
-	swayimg.viewer.flip_vertical()
-end)
-swayimg.viewer.on_key("Shift+m", function()
-	swayimg.viewer.flip_horizontal()
-end)
-swayimg.viewer.on_key("a", toggle_antialiasing)
-swayimg.viewer.on_key("r", function()
-	swayimg.viewer.reload()
-end)
-swayimg.viewer.on_key("i", toggle_info)
-swayimg.viewer.on_key("Shift+Delete", function()
-	delete_file(swayimg.viewer)
-end)
-swayimg.viewer.on_key("Escape", function()
-	swayimg.exit()
-end)
-swayimg.viewer.on_key("q", function()
+V.on_key({ "Escape", "q" }, function()
 	swayimg.exit()
 end)
 
--- Mouse
-swayimg.viewer.set_drag_button("MouseLeft")
-swayimg.viewer.on_mouse("ScrollLeft", function()
-	step_image(swayimg.viewer, 5, 0)
+-- mouse buttons (ScrollUp/Down/Left/Right were REMOVED from on_mouse;
+-- using them throws an error -> scroll is handled by on_scroll below)
+V.on_mouse("MouseSide", function()
+	V.open("prev")
 end)
-swayimg.viewer.on_mouse("ScrollRight", function()
-	step_image(swayimg.viewer, -5, 0)
+V.on_mouse("MouseExtra", function()
+	V.open("next")
 end)
-swayimg.viewer.on_mouse("ScrollUp", function()
-	step_image(swayimg.viewer, 0, -5)
-end)
-swayimg.viewer.on_mouse("ScrollDown", function()
-	step_image(swayimg.viewer, 0, 5)
-end)
-swayimg.viewer.on_mouse("Ctrl+ScrollUp", function()
-	zoom_step(swayimg.viewer, 10, true)
-end)
-swayimg.viewer.on_mouse("Ctrl+ScrollDown", function()
-	zoom_step(swayimg.viewer, -10, true)
-end)
-swayimg.viewer.on_mouse("Shift+ScrollUp", function()
-	swayimg.viewer.switch_image("prev")
-end)
-swayimg.viewer.on_mouse("Shift+ScrollDown", function()
-	swayimg.viewer.switch_image("next")
-end)
-swayimg.viewer.on_mouse("Alt+ScrollUp", function()
-	swayimg.viewer.prev_frame()
-end)
-swayimg.viewer.on_mouse("Alt+ScrollDown", function()
-	swayimg.viewer.next_frame()
-end)
-swayimg.viewer.on_mouse("MouseSide", function()
-	swayimg.viewer.switch_image("prev")
-end)
-swayimg.viewer.on_mouse("MouseExtra", function()
-	swayimg.viewer.switch_image("next")
+
+-- scroll: vertical < 0 = wheel up, horizontal < 0 = wheel left
+V.on_scroll(function(mods, h, v)
+	if mods == "Ctrl" then
+		if v ~= 0 then
+			zoom(V, v < 0 and 10 or -10, true)
+		end
+	elseif mods == "Shift" then
+		if v ~= 0 then
+			V.open(v < 0 and "prev" or "next")
+		end
+	elseif mods == "Alt" then
+		if v ~= 0 then
+			step_frame(V, v < 0 and -1 or 1)
+		end
+	else
+		if v ~= 0 then
+			pan(V, 0, v < 0 and 5 or -5)
+		end
+		if h ~= 0 then
+			pan(V, h < 0 and 5 or -5, 0)
+		end
+	end
 end)
 
 --------------------------------------------------------------------------
--- [keys.slideshow]
+-- Slideshow
 --------------------------------------------------------------------------
-swayimg.slideshow.on_key("Home", function()
-	swayimg.slideshow.switch_image("first")
+S.timeout = slideshow_time
+S.default_scale = "fit"
+S.default_position = "center"
+S.set_window_background("auto")
+S.set_image_background(0xff121212)
+S.text = { bottomright = { "{dir}" } }
+
+S.on_key("Home", function()
+	S.open("first")
 end)
-swayimg.slideshow.on_key("End", function()
-	swayimg.slideshow.switch_image("last")
+S.on_key("End", function()
+	S.open("last")
 end)
-swayimg.slideshow.on_key("h", function()
-	swayimg.slideshow.switch_image("prev")
+S.on_key("h", function()
+	S.open("prev")
 end)
-swayimg.slideshow.on_key("l", function()
-	swayimg.slideshow.switch_image("next")
+S.on_key("l", function()
+	S.open("next")
 end)
-swayimg.slideshow.on_key("Shift+r", function()
-	swayimg.slideshow.switch_image("random")
+S.on_key("Shift+r", function()
+	S.open("random")
 end)
-swayimg.slideshow.on_key("Shift+d", function()
-	swayimg.slideshow.switch_image("prev_dir")
+S.on_key("d", function()
+	S.open("next_dir")
 end)
-swayimg.slideshow.on_key("d", function()
-	swayimg.slideshow.switch_image("next_dir")
+S.on_key("Shift+d", function()
+	S.open("prev_dir")
 end)
-swayimg.slideshow.on_key("Space", toggle_slideshow_pause) -- see caveat above
-swayimg.slideshow.on_key("i", toggle_info)
-swayimg.slideshow.on_key("f", toggle_fullscreen)
-swayimg.slideshow.on_key("Return", function()
-	swayimg.set_mode("viewer")
-end) -- old bare "mode"
-swayimg.slideshow.on_key("Escape", function()
-	swayimg.exit()
+S.on_key("space", toggle_slideshow_pause)
+S.on_key("i", toggle_info)
+S.on_key("f", toggle_fullscreen)
+S.on_key("Return", function()
+	swayimg.mode = "viewer"
 end)
-swayimg.slideshow.on_key("q", function()
+S.on_key({ "Escape", "q" }, function()
 	swayimg.exit()
 end)
 
 --------------------------------------------------------------------------
--- [keys.gallery]
+-- Gallery
 --------------------------------------------------------------------------
-swayimg.gallery.on_key("Home", function()
-	swayimg.gallery.switch_image("first")
+G.thumb_size = 200
+G.cache = 100
+G.preload = false
+G.pstore = false
+G.aspect = "fill"
+G.window_color = 0xff121212
+G.unselected_color = 0xff202020
+G.selected_color = 0xff404040
+G.border_color = 0xff000000
+G.text = {
+	topright = { "{list.index} of {list.total}" },
+	bottomright = { "{name}" },
+}
+
+G.on_key("Home", function()
+	G.select("first")
 end)
-swayimg.gallery.on_key("End", function()
-	swayimg.gallery.switch_image("last")
+G.on_key("End", function()
+	G.select("last")
 end)
-swayimg.gallery.on_key("Left", function()
-	swayimg.gallery.switch_image("left")
+G.on_key("Left", function()
+	G.select("left")
 end)
-swayimg.gallery.on_key("Right", function()
-	swayimg.gallery.switch_image("right")
+G.on_key("Right", function()
+	G.select("right")
 end)
-swayimg.gallery.on_key("Up", function()
-	swayimg.gallery.switch_image("up")
+G.on_key("Up", function()
+	G.select("up")
 end)
-swayimg.gallery.on_key("Down", function()
-	swayimg.gallery.switch_image("down")
+G.on_key("Down", function()
+	G.select("down")
 end)
-swayimg.gallery.on_key("Prior", function()
-	swayimg.gallery.switch_image("pgup")
+G.on_key("Prior", function()
+	G.select("pgup")
 end)
-swayimg.gallery.on_key("Next", function()
-	swayimg.gallery.switch_image("pgdown")
+G.on_key("Next", function()
+	G.select("pgdown")
 end)
-swayimg.gallery.on_key("c", function()
-	skip_file(swayimg.gallery)
+G.on_key("c", function()
+	skip_file(G)
 end)
-swayimg.gallery.on_key("s", function()
-	swayimg.set_mode("slideshow")
+G.on_key("s", function()
+	swayimg.mode = "slideshow"
 end)
-swayimg.gallery.on_key("f", toggle_fullscreen)
-swayimg.gallery.on_key("Return", function()
-	swayimg.set_mode("viewer")
+G.on_key("f", toggle_fullscreen)
+G.on_key("Return", function()
+	swayimg.mode = "viewer"
 end)
-swayimg.gallery.on_key("a", toggle_antialiasing)
-swayimg.gallery.on_key("r", function()
-	swayimg.gallery.reload()
+G.on_key("a", toggle_antialiasing)
+G.on_key("r", function()
+	G.reload()
 end)
-swayimg.gallery.on_key("i", toggle_info)
-swayimg.gallery.on_key("Equal", function()
+G.on_key("i", toggle_info)
+G.on_key({ "equal", "plus" }, function()
 	thumb_step(20)
 end)
-swayimg.gallery.on_key("Plus", function()
-	thumb_step(20)
-end)
-swayimg.gallery.on_key("Minus", function()
+G.on_key("minus", function()
 	thumb_step(-20)
 end)
-swayimg.gallery.on_key("Shift+Delete", function()
-	delete_file(swayimg.gallery)
+G.on_key("Shift+Delete", function()
+	delete_file(G)
 end)
-swayimg.gallery.on_key("Escape", function()
-	swayimg.exit()
-end)
-swayimg.gallery.on_key("q", function()
+G.on_key({ "Escape", "q" }, function()
 	swayimg.exit()
 end)
 
--- Mouse
-swayimg.gallery.on_mouse("ScrollLeft", function()
-	swayimg.gallery.switch_image("right")
+G.on_mouse("MouseLeft", function()
+	swayimg.mode = "viewer"
 end)
-swayimg.gallery.on_mouse("ScrollRight", function()
-	swayimg.gallery.switch_image("left")
+
+G.on_scroll(function(mods, h, v)
+	if mods == "Ctrl" then
+		if v ~= 0 then
+			thumb_step(v < 0 and 20 or -20)
+		end
+	else
+		if v ~= 0 then
+			G.select(v < 0 and "up" or "down")
+		end
+		if h ~= 0 then
+			G.select(h < 0 and "left" or "right")
+		end
+	end
 end)
-swayimg.gallery.on_mouse("ScrollUp", function()
-	swayimg.gallery.switch_image("up")
-end)
-swayimg.gallery.on_mouse("ScrollDown", function()
-	swayimg.gallery.switch_image("down")
-end)
-swayimg.gallery.on_mouse("Ctrl+ScrollUp", function()
-	thumb_step(20)
-end)
-swayimg.gallery.on_mouse("Ctrl+ScrollDown", function()
-	thumb_step(-20)
-end)
-swayimg.gallery.on_mouse("MouseLeft", function()
-	swayimg.set_mode("viewer")
-end)
+
+Shift+Delete = exec rm -f '%' && echo "File removed: %"; skip_file

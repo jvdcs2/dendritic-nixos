@@ -20,7 +20,7 @@
       '';
       settings = {
         max-jobs = 1;
-        cores = 0; # 0 = use as many allowed
+        cores = 4; # 0 = use as many allowed
         auto-optimise-store = true;
         substituters = [
           "https://nix-community.cachix.org"

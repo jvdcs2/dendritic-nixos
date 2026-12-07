@@ -98,7 +98,10 @@
       home.packages = with pkgs; [
         syncthing # file synchronization
         onlyoffice-desktopeditors
+        qgis # mapping software
         rclone
+        darktable # photography
+        rapidraw # photography
         rclone-browser
         rclone-ui
         qutebrowser # lightweight python-QT browser
@@ -114,6 +117,7 @@
         caprine # messenger
         lastfm # music tracker
         zotero # citation thingy
+        cryptomator # lock thing
       ];
     };
   };

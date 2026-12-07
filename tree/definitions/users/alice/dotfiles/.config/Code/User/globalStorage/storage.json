@@ -7,12 +7,13 @@
         "folders": [
             {
                 "folderUri": "file:///etc/nixos"
-            },
-            {
-                "folderUri": "file:///home/alice/saves/images/screenshots/.__info/.__info/.__info"
             }
         ],
-        "emptyWindows": []
+        "emptyWindows": [
+            {
+                "backupFolder": "1792680091955"
+            }
+        ]
     },
     "windowControlHeight": 30,
     "profileAssociations": {
@@ -60,12 +61,7 @@
             "file:///home/alice/saves/images/screenshots/.__info/.__info/.__info": "__default__profile__"
         },
         "emptyWindows": {
-            "1788844786263": "__default__profile__",
-            "1788847638667": "__default__profile__",
-            "1788847946755": "__default__profile__",
-            "1788869263880": "__default__profile__",
-            "1789017063074": "__default__profile__",
-            "1789017704018": "__default__profile__"
+            "1792680091955": "__default__profile__"
         }
     },
     "theme": "vs-dark",
@@ -93,7 +89,7 @@
             "editorPartMinWidth": 220,
             "titleBarHeight": 30,
             "activityBarWidth": 48,
-            "sideBarWidth": 0,
+            "sideBarWidth": 173,
             "auxiliaryBarWidth": 0,
             "statusBarHeight": 22,
             "windowBorder": false
@@ -101,8 +97,7 @@
     },
     "windowsState": {
         "lastActiveWindow": {
-            "folder": "file:///home/alice/saves/images/screenshots/.__info/.__info/.__info",
-            "backupPath": "/home/alice/.config/Code/Backups/fd6bd91eb21b68e4cbfd2ef21c3cf21a",
+            "backupPath": "/home/alice/.config/Code/Backups/1792680091955",
             "uiState": {
                 "mode": 1,
                 "x": 0,

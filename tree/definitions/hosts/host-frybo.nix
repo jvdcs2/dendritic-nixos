@@ -72,7 +72,7 @@
       feature-niriScreenRecorder
       feature-termfilechooser
       feature-claudeDesktop
-      # feature-claudeCode
+      feature-claudeCode
       feature-bluetooth
       feature-syncthing
       feature-crabHole

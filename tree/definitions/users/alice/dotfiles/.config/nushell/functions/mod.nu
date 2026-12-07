@@ -50,7 +50,11 @@ export def die [] {
   tmux kill-server
 }
 
-export def d [] {
+export def diet [] {
+  pkill tmux
+}
+
+export def delete-nix [] {
   sudo nh clean all -v --nogcroots
 }
 

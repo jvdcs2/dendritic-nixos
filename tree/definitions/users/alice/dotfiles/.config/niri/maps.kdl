@@ -20,7 +20,8 @@ binds {
     // Super+Shift+Q      repeat=false           { spawn-sh "~/.config/niri/scripts/sh/emacs-open-scratch.sh"; }
     // Super+T            repeat=false           { spawn-sh "~/.config/niri/scripts/sh/emacs-todo.sh"; }
     Super+T            repeat=false           { spawn-sh "todoist-electron"; }
-    Super+R            repeat=false           { spawn-sh "niri-screen-recorder toggle"; }
+    // Super+R            repeat=false           { spawn-sh "niri-screen-recorder toggle"; }
+    Super+R repeat=false { spawn-sh "~/rec.sh"; }
 
     Super+S               { screenshot show-pointer=false; }
     // Super+Shift+S         { spawn-sh "kitty yazi ~/saves/images/screenshots"; }
