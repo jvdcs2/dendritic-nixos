@@ -1,14 +1,13 @@
-{inputs, ...}:
-with inputs.noctalia-shell; {
-  flake.modules.nixos.feature-noctaliaShell = {system, ...}: {
+{inputs, ...}: {
+  flake.modules.nixos.feature-noctaliaShell = {...}: {
     imports = [
-      nixosModules.default
+      inputs.noctalia-shell.nixosModules.default
     ];
 
-    environment.systemPackages = [
-      packages.${system}.default
-    ];
-
-    services.noctalia-shell.enable = true;
+    programs.noctalia = {
+      enable = true;
+      # Optional: enable the systemd user service
+      systemd.enable = true;
+    };
   };
 }

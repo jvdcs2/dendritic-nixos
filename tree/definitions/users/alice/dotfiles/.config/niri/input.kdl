@@ -1,5 +1,5 @@
 input {
-    warp-mouse-to-focus mode="center-xy-always"
+    // warp-mouse-to-focus mode="center-xy-always"
     keyboard {
         repeat-delay 180
         repeat-rate 60

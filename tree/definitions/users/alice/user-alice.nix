@@ -32,7 +32,6 @@
       feature-cliphist
       feature-vscode
       feature-direnv
-      # feature-emacs
       feature-yazi
       feature-mpd
 

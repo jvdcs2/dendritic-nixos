@@ -65,7 +65,6 @@
         lynx # text-based web browser
         djvulibre # djvu converter
         calibre # various library converter stuff
-        djvu2pdf # the name
         poppler-utils # includes a pdf to image converter
         libnotify #notiftools
         jq # jq duh
@@ -116,7 +115,7 @@
         firefox
         caprine # messenger
         lastfm # music tracker
-        zotero # citation thingy
+        # zotero # citation thingy
         cryptomator # lock thing
       ];
     };

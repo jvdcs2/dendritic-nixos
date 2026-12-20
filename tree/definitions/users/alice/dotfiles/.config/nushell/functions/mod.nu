@@ -1,15 +1,3 @@
-export def reset_emacs [] {
-  let answer = (input "Remove ~/.emacs.d and reinstall Doom Emacs? (y/N): ")
-  if ($answer | str trim | str downcase) == "y" {
-    rm -r ~/.emacs.d
-    git clone https://github.com/hlissner/doom-emacs ~/.emacs.d
-    ~/.emacs.d/bin/doom install
-    doom sync --rebuild --aot -u
-  } else {
-    print "Aborted."
-  }
-}
-
 export def dm [name: string] {
   daemonize (which $name | get path.0) 
 }

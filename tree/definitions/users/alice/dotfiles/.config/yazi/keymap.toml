@@ -1,9 +1,6 @@
 [mgr]
 prepend_keymap = [
   # OVERRIDES
-  # { on = [
-  #   "<C-Space>",
-  # ], run = "plugin kmux-yazi -- quit", desc = "quit" },
   { on = [
     "<A-c>",
   ], run = "plugin kmux-yazi -- close", desc = "close tab" },

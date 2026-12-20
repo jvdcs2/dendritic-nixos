@@ -1,12 +1,5 @@
 -- ~/.config/swayimg/init.lua
--- Written against swayimg master (Nov 2026), Lua API "since 5.5/5.6":
--- settings are FIELDS (swayimg.mode = "viewer"), not setter functions.
--- Reference: /usr/share/swayimg/example.lua and CONFIG.md upstream.
---
--- Not expressible in the current API (dropped):
---   * window position = auto  -> CLI only: -P/--position
---   * gallery thumbnail shadow color -> no field exists
---   * per-mode antialiasing algorithm -> only global on/off (swayimg.antialiasing)
+-- Verified against artemsen/swayimg v5.7 / master (Dec 2026)
 
 local V = swayimg.viewer
 local S = swayimg.slideshow
@@ -27,8 +20,7 @@ local function toggle_antialiasing()
 	swayimg.antialiasing = not swayimg.antialiasing
 end
 
--- Pan by a percentage of the window. Sign convention matches upstream's
--- default arrow keys: "up" shows the upper part of the image.
+-- Pan by a percentage of the window.
 local function pan(mode, dx_pct, dy_pct)
 	local wnd = swayimg.get_window_size()
 	local pos = mode.get_position()
@@ -46,13 +38,13 @@ local function zoom(mode, pct, at_mouse)
 	end
 end
 
--- step through animation frames (stops animation), wraps around
+-- Step through animation frames (1-based index), wrapping cleanly across 1..frames
 local function step_frame(mode, delta)
 	local img = mode.get_image()
 	if not img or img.frames <= 1 then
 		return
 	end
-	mode.frame = (mode.frame + delta) % img.frames
+	mode.frame = ((mode.frame - 1 + delta) % img.frames) + 1
 end
 
 local scale_cycle = { "optimal", "fit", "fill", "real" }
@@ -63,7 +55,7 @@ local function cycle_scale()
 	swayimg.text.status = "Scale: " .. scale_cycle[scale_idx]
 end
 
--- remove from list only (old skip_file)
+-- Remove from image list only
 local function skip_file(mode)
 	local img = mode.get_image()
 	if img then
@@ -71,7 +63,7 @@ local function skip_file(mode)
 	end
 end
 
--- delete from disk + list
+-- Delete from disk and remove from image list
 local function delete_file(mode)
 	local img = mode.get_image()
 	if not img then
@@ -86,7 +78,7 @@ local function delete_file(mode)
 	end
 end
 
--- slideshow pause: timeout 0 disarms the timer; reload() re-arms it
+-- Slideshow pause: timeout 0 disarms the timer; reload() re-arms it
 local slideshow_time = 3
 local slideshow_paused = false
 local function toggle_slideshow_pause()
@@ -109,6 +101,26 @@ swayimg.overlay = false
 swayimg.decoration = false
 swayimg.appid = "swayimg"
 swayimg.antialiasing = true
+swayimg.exif_orientation = true
+
+-- Keep image fitted whenever the window resizes (tiling, fullscreen, etc.)
+swayimg.on_window_resize(function()
+	if swayimg.mode == "viewer" then
+		V.set_fix_scale("fit")
+	elseif swayimg.mode == "slideshow" then
+		S.set_fix_scale("fit")
+	end
+end)
+
+-- Drag-and-drop (v5.7)
+swayimg.dnd_button = "MouseRight"
+swayimg.on_dnd(function(files)
+	swayimg.imagelist.clear()
+	swayimg.imagelist.add(files)
+	if swayimg.mode == "viewer" then
+		V.open_path(files[1])
+	end
+end)
 
 --------------------------------------------------------------------------
 -- Image list
@@ -125,6 +137,7 @@ swayimg.imagelist.fsmon = true
 swayimg.text.visible = true
 swayimg.text.font = "monospace"
 swayimg.text.size = 12
+swayimg.text.spacing = 0
 swayimg.text.padding = 10
 swayimg.text.color = 0xffd1d1d1
 swayimg.text.shadow = 0xd0000000
@@ -135,7 +148,7 @@ swayimg.text.status_timeout = 3
 --------------------------------------------------------------------------
 -- Viewer
 --------------------------------------------------------------------------
-V.default_scale = "optimal"
+V.default_scale = "fit"
 V.default_position = "center"
 V.drag_button = "MouseLeft"
 V.loop = true
@@ -166,7 +179,7 @@ V.on_signal("USR2", function()
 	V.open("next")
 end)
 
--- navigation
+-- Navigation
 V.on_key("Home", function()
 	V.open("first")
 end)
@@ -183,10 +196,10 @@ V.on_key("space", function()
 	V.open("next")
 end)
 V.on_key("h", function()
-	V.open("next")
+	V.open("prev")
 end)
 V.on_key("l", function()
-	V.open("prev")
+	V.open("next")
 end)
 V.on_key("Shift+r", function()
 	V.open("random")
@@ -198,7 +211,7 @@ V.on_key("Shift+d", function()
 	V.open("prev_dir")
 end)
 
--- frames / animation
+-- Frames / animation
 V.on_key("Shift+o", function()
 	step_frame(V, -1)
 end)
@@ -206,7 +219,7 @@ V.on_key("n", function()
 	V.animation = not V.animation
 end)
 
--- modes
+-- Modes
 V.on_key("o", function()
 	swayimg.mode = "gallery"
 end)
@@ -214,7 +227,7 @@ V.on_key("s", function()
 	swayimg.mode = "slideshow"
 end)
 
--- zoom / scale
+-- Zoom / scale
 V.on_key("k", function()
 	zoom(V, 10)
 end)
@@ -244,7 +257,7 @@ V.on_key("BackSpace", function()
 end)
 V.on_key("Alt+s", cycle_scale)
 
--- pan
+-- Pan
 V.on_key({ "Left", "Shift+h" }, function()
 	pan(V, 10, 0)
 end)
@@ -258,7 +271,7 @@ V.on_key({ "Down", "Shift+j" }, function()
 	pan(V, 0, -10)
 end)
 
--- transform
+-- Transform
 V.on_key("bracketleft", function()
 	V.rotate(270)
 end)
@@ -272,7 +285,7 @@ V.on_key("Shift+m", function()
 	V.flip_horizontal()
 end)
 
--- misc
+-- Misc
 V.on_key("f", toggle_fullscreen)
 V.on_key("a", toggle_antialiasing)
 V.on_key("r", function()
@@ -289,8 +302,7 @@ V.on_key({ "Escape", "q" }, function()
 	swayimg.exit()
 end)
 
--- mouse buttons (ScrollUp/Down/Left/Right were REMOVED from on_mouse;
--- using them throws an error -> scroll is handled by on_scroll below)
+-- Mouse buttons
 V.on_mouse("MouseSide", function()
 	V.open("prev")
 end)
@@ -298,26 +310,26 @@ V.on_mouse("MouseExtra", function()
 	V.open("next")
 end)
 
--- scroll: vertical < 0 = wheel up, horizontal < 0 = wheel left
-V.on_scroll(function(mods, h, v)
-	if mods == "Ctrl" then
-		if v ~= 0 then
-			zoom(V, v < 0 and 10 or -10, true)
+-- Hi-res scroll (v5.7): vertical < 0 = wheel up, horizontal < 0 = wheel left
+V.on_scroll(function(kmods, horizontal, vertical)
+	if kmods == "Ctrl" then
+		if vertical ~= 0 then
+			zoom(V, vertical < 0 and 10 or -10, true)
 		end
-	elseif mods == "Shift" then
-		if v ~= 0 then
-			V.open(v < 0 and "prev" or "next")
+	elseif kmods == "Shift" then
+		if vertical ~= 0 then
+			V.open(vertical < 0 and "prev" or "next")
 		end
-	elseif mods == "Alt" then
-		if v ~= 0 then
-			step_frame(V, v < 0 and -1 or 1)
+	elseif kmods == "Alt" then
+		if vertical ~= 0 then
+			step_frame(V, vertical < 0 and -1 or 1)
 		end
 	else
-		if v ~= 0 then
-			pan(V, 0, v < 0 and 5 or -5)
+		if vertical ~= 0 then
+			pan(V, 0, vertical < 0 and 5 or -5)
 		end
-		if h ~= 0 then
-			pan(V, h < 0 and 5 or -5, 0)
+		if horizontal ~= 0 then
+			pan(V, horizontal < 0 and 5 or -5, 0)
 		end
 	end
 end)
@@ -386,16 +398,16 @@ end)
 G.on_key("End", function()
 	G.select("last")
 end)
-G.on_key("Left", function()
+G.on_key({ "Left", "h" }, function()
 	G.select("left")
 end)
-G.on_key("Right", function()
+G.on_key({ "Right", "l" }, function()
 	G.select("right")
 end)
-G.on_key("Up", function()
+G.on_key({ "Up", "k" }, function()
 	G.select("up")
 end)
-G.on_key("Down", function()
+G.on_key({ "Down", "j" }, function()
 	G.select("down")
 end)
 G.on_key("Prior", function()
@@ -411,7 +423,7 @@ G.on_key("s", function()
 	swayimg.mode = "slideshow"
 end)
 G.on_key("f", toggle_fullscreen)
-G.on_key("Return", function()
+G.on_key({ "Return", "o" }, function()
 	swayimg.mode = "viewer"
 end)
 G.on_key("a", toggle_antialiasing)
@@ -436,19 +448,17 @@ G.on_mouse("MouseLeft", function()
 	swayimg.mode = "viewer"
 end)
 
-G.on_scroll(function(mods, h, v)
-	if mods == "Ctrl" then
-		if v ~= 0 then
-			thumb_step(v < 0 and 20 or -20)
+G.on_scroll(function(kmods, horizontal, vertical)
+	if kmods == "Ctrl" then
+		if vertical ~= 0 then
+			thumb_step(vertical < 0 and 20 or -20)
 		end
 	else
-		if v ~= 0 then
-			G.select(v < 0 and "up" or "down")
+		if vertical ~= 0 then
+			G.select(vertical < 0 and "up" or "down")
 		end
-		if h ~= 0 then
-			G.select(h < 0 and "left" or "right")
+		if horizontal ~= 0 then
+			G.select(horizontal < 0 and "left" or "right")
 		end
 	end
 end)
-
-Shift+Delete = exec rm -f '%' && echo "File removed: %"; skip_file

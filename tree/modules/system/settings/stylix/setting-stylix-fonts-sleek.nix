@@ -29,20 +29,18 @@
     in {
       stylix.fonts = {
         serif = {
-          package = pkgs.texlivePackages.eczar;
-          name = "Eczar";
+          package = pkgs.source-serif;
+          name = "Source Serif 4";
         };
 
         sansSerif = {
           package = helveticaFixed;
           name = "HelveticaNeueLT Std Med";
-          # package = pkgs.dm-sans;
-          # name = "DeepMind Sans Medium";
         };
 
         monospace = {
-          package = pkgs.ioskeley-mono.normal-NF;
-          name = "IoskeleyMonoNL Nerd Font Medium";
+          package = pkgs.ioskeley-mono.nl-nf;
+          name = "IoskeleyMonoNL Nerd Font Mono Medium";
         };
 
         emoji = {

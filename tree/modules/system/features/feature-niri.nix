@@ -1,25 +1,12 @@
 {inputs, ...}: {
   flake.modules.nixos.feature-niri = {system, ...}: {
-    environment.systemPackages = with inputs.niri-flake.packages.${system}; [
-      xwayland-satellite-unstable
+    environment.systemPackages = with inputs.xwayland-satellite.packages.${system}; [
+      default
     ];
 
     programs.niri = {
       enable = true;
-      package = inputs.niri-flake.packages.${system}.niri-unstable;
+      package = inputs.niri.packages.${system}.default;
     };
   };
 }
-# {inputs, ...}: {
-#   flake.modules.nixos.feature-niri = {system, ...}: {
-#     environment.systemPackages = with (import inputs.nixpkgs {inherit system;}); [
-#       xwayland-satellite
-#     ];
-#
-#     programs.niri = {
-#       enable = true;
-#       package = inputs.niri-src.packages.${system}.niri;
-#     };
-#   };
-# }
-

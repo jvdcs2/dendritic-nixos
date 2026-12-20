@@ -9,7 +9,7 @@ linemode = "mtime"
 # linemode = "size_and_mtime" # WARN: relies on init.lua
 
 [preview]
-image_delay = 20
+image_delay = 0
 
 [opener]
 pdf_viewer = [
@@ -20,6 +20,7 @@ pdf_viewer = [
 ]
 image_viewer = [
   { run = "sh -c 'swayimg \"$1\" \"$2\"/*' -- %s1 %d1", block = false, desc = "Swayimg", for = "unix", orphan = true },
+  { run = 'darktable %s', block = false, desc = "Darktable", for = "unix", orphan = true },
   { run = 'zen %s', block = false, desc = "Zen", for = "unix" },
   { run = 'pinta %s', block = false, desc = "Pinta", for = "unix" },
   { run = 'aseprite %s', block = false, desc = "Aseprite", for = "unix" },
@@ -30,19 +31,20 @@ media_viewer = [
 ]
 edit = [
   { run = 'nvim %s', block = true, desc = "Neovim", for = "unix" },
-  # { run = 'hx %s', block = true, desc = "Helix", for = "unix" },
-  # { run = 'zen %s', block = false, desc = "Zen", for = "unix" },
+  { run = 'zen %s', block = false, desc = "Zen", for = "unix", orphan = true },
+  { run = 'darktable %s', block = false, desc = "Darktable", for = "unix", orphan = true },
   { run = 'code %s', block = false, desc = "Vscode", for = "unix", orphan = true },
-  # { run = 'emacsclient -c %s', block = false, desc = "Emacs", for = "unix", orphan = true },
-  # { run = "sh -c 'swayimg \"$2\" \"$2\"/*' -- %s1 %d1", block = false, desc = "Swayimg", for = "unix", orphan = true },
+]
+darktable = [
+  { run = 'darktable %s', block = false, desc = "Darktable", for = "unix", orphan = true },
 ]
 
 [open]
 prepend_rules = [
+  { url = "*.{orf,ORF}", use = "darktable" },
   { mime = "application/pdf", use = "pdf_viewer" },
   { mime = "application/epub+zip", use = "pdf_viewer" },
   { url = "*.epub", use = "pdf_viewer" },
-
   { mime = "image/*", use = "image_viewer" },
   { mime = "video/*", use = "media_viewer" },
   { mime = "audio/*", use = "media_viewer" },

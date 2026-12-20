@@ -16,7 +16,6 @@
           smart-enter
           mediainfo
           vcs-files
-          restore
           yatline
           duckdb
           mount

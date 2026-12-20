@@ -4,8 +4,10 @@
       inputs.noctalia-shell.homeModules.default
     ];
 
-    programs.noctalia-shell = {
+    programs.noctalia = {
       enable = true;
+      # Optional: enable the systemd user service (only enable in either NixOS or HM, not both)
+      # systemd.enable = true;
     };
   };
 }

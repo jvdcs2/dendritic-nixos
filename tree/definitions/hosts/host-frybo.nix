@@ -19,7 +19,7 @@
       })
 
       ({pkgs, ...}: let
-        pkgsNew = import inputs.nixpkgs-new {
+        pkgsNew = import inputs.nixpkgs {
           system = pkgs.stdenv.hostPlatform.system;
         };
       in {
@@ -71,7 +71,7 @@
 
       feature-niriScreenRecorder
       feature-termfilechooser
-      feature-claudeDesktop
+      # feature-claudeDesktop
       feature-claudeCode
       feature-bluetooth
       feature-syncthing
@@ -93,8 +93,8 @@
       # ===
 
       # === SHELLS ===
-      # feature-noctaliaShell
-      feature-noctaliaShellV5
+      feature-noctaliaShell
+      # feature-noctaliaShellV5
       # feature-ambxstShell
       # ===
 

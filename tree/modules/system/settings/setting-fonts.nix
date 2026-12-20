@@ -10,20 +10,19 @@
       packages =
         with pkgs; [
           # serif
-          texlivePackages.eczar
           texlivePackages.lete-sans-math
           texlivePackages.luciole
           texlivePackages.gillius
 
           cm_unicode
           ibm-plex
+
           # sans serif
-          # dm-sans
           # helvetica-neue-lt-std #disabled in favor of 'helveticaFixed'
+
           # monospace
-          julia-mono
           # ioskeley-mono.normal-NF #disabled cause kitty literally suffers with ligatures on this for some reason
-          ioskeley-mono.normal-NL-NF
+          # ioskeley-mono.normal-NL-NF
           nerd-fonts.space-mono
           nerd-fonts.jetbrains-mono
           nerd-fonts.symbols-only

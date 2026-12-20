@@ -25,7 +25,6 @@ kernel         : 6.12.xx
 compositor     : niri
 terminal       : kitty+tmux
 shell          : nushell (with fish completions)
-text editors   : emacs, helix, obsidian
 browser        : zen
 launcher       : vicinae
 themer         : stylix

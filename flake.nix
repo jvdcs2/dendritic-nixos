@@ -10,9 +10,6 @@
 
     determinate.url = "github:DeterminateSystems/determinate";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-new.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-25_11.url = "github:NixOS/nixpkgs/nixos-25.11";
-    nixpkgs-25_05.url = "github:NixOS/nixpkgs/nixos-25.05";
 
     zen-browser-flake.url = "github:0xc000022070/zen-browser-flake";
     zen-browser-flake.inputs.nixpkgs.follows = "nixpkgs";
@@ -26,12 +23,6 @@
 
     noctalia-shell-v5.url = "github:noctalia-dev/noctalia";
     noctalia-shell-v5.inputs.nixpkgs.follows = "nixpkgs";
-
-    affinity.url = "github:mrshmllow/affinity-nix";
-    affinity.inputs.nixpkgs.follows = "nixpkgs";
-
-    emacs-overlay.url = "github:nix-community/emacs-overlay";
-    emacs-overlay.inputs.nixpkgs.follows = "nixpkgs";
 
     vicinae-extensions.url = "github:vicinaehq/extensions";
     vicinae-extensions.inputs.nixpkgs.follows = "nixpkgs";
@@ -49,19 +40,13 @@
     claude-desktop.url = "github:nmcbride/claude-desktop-nix";
     claude-desktop.inputs.nixpkgs.follows = "nixpkgs";
 
-    # ambxst-shell.url = "github:Axenide/Ambxst";
-    # ambxst-shell.inputs.nixpkgs.follows = "nixpkgs";
-
-    # quickshell.url = "github:outfoxxed/quickshell";
-    # quickshell.inputs.nixpkgs.follows = "nixpkgs";
-
     quadlet-nix.url = "github:SEIAROTg/quadlet-nix";
 
-    niri-flake.url = "github:sodiboo/niri-flake";
-    niri-flake.inputs.nixpkgs.follows = "nixpkgs";
+    niri.url = "github:niri-wm/niri";
+    niri.inputs.nixpkgs.follows = "nixpkgs";
 
-    niri-src.url = "github:niri-wm/niri";
-    niri-src.inputs.nixpkgs.follows = "nixpkgs";
+    xwayland-satellite.url = "github:Supreeeme/xwayland-satellite";
+    xwayland-satellite.inputs.nixpkgs.follows = "nixpkgs";
 
     niri-screen-recorder.url = "github:matthew-hre/niri-screen-recorder";
     niri-screen-recorder.inputs.nixpkgs.follows = "nixpkgs";

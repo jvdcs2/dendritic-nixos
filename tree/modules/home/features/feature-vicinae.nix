@@ -32,7 +32,7 @@
         search_files_in_root = false;
         font = {
           normal = {
-            family = "DeepMind Sans Medium";
+            # family = "DeepMind Sans Medium";
             size = 12;
           };
         };

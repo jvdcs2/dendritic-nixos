@@ -2,7 +2,6 @@
   flake.modules.nixos.setting-fryboVariables = {...}: {
     environment.sessionVariables = {
       PATH = [
-        "$HOME/.emacs.d/bin"
         "$HOME/.cargo/bin"
       ];
 
