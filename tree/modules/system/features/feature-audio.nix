@@ -10,7 +10,9 @@
       extraConfig.pipewire = {
         "myClock" = {
           "context.properties" = {
-            "default.clock.rate" = 192000;
+            "default.clock.rate" = 48000;
+            "default.clock.allowed-rates" = [48000];
+            "default.clock.quantum" = 1024;
             "resample.quality" = 10;
           };
         };
@@ -20,6 +22,10 @@
     environment.systemPackages = [
       pkgs.alsa-utils
     ];
+
+    # lets Bitwig give its audio threads priority
+    users.groups.pipewire = {};
+    users.users.alice.extraGroups = ["pipewire"];
 
     # https://discourse.nixos.org/t/problems-adjusting-pipewire-sample-rate-nixos/43346/10
     systemd.services.mpd.serviceConfig.SupplementaryGroups = ["pipewire"];
