@@ -56,6 +56,9 @@
       feature-bitwigStudio
       # ===
 
+      feature-shime
+      feature-migu
+
       feature-inputRemapper
       feature-bitwarden
       feature-sopsNix

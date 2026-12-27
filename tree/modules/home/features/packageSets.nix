@@ -99,6 +99,7 @@
         onlyoffice-desktopeditors
         qgis # mapping software
         rclone
+        nicotine-plus # soulseek
         darktable # photography
         rapidraw # photography
         rclone-browser

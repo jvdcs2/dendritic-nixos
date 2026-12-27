@@ -11,7 +11,7 @@
         ],
         "emptyWindows": [
             {
-                "backupFolder": "1792680091955"
+                "backupFolder": "1798104182313"
             }
         ]
     },
@@ -61,7 +61,7 @@
             "file:///home/alice/saves/images/screenshots/.__info/.__info/.__info": "__default__profile__"
         },
         "emptyWindows": {
-            "1792680091955": "__default__profile__"
+            "1798104182313": "__default__profile__"
         }
     },
     "theme": "vs-dark",
@@ -74,12 +74,27 @@
             "background": "#1a1a19",
             "editorBackground": "#1a1a19",
             "titleBarBackground": "#222221",
+            "titleBarInactiveBackground": "#1a1a19",
             "titleBarBorder": "rgba(0, 0, 0, 0)",
             "activityBarBackground": "#2a2a29",
             "activityBarBorder": "rgba(0, 0, 0, 0)",
+            "modernActivityBarBackground": "#2a2a29",
+            "modernActivityBarInactiveBackground": "#2a2a29",
+            "modernActivityBarBorder": "#252526",
+            "modernPanelBorder": "#2a2b2c",
+            "modernUIShellBackground": "#222221",
+            "modernUIInactiveShellBackground": "#1a1a19",
             "sideBarBackground": "#222221",
             "sideBarBorder": "rgba(0, 0, 0, 0)",
+            "panelBackground": "#191a1b",
+            "editorGroupBorder": "rgba(0, 0, 0, 0)",
+            "editorBorder": "rgba(0, 0, 0, 0)",
+            "surfaceBackground": "#191a1b",
+            "surfaceBorder": "#2a2b2c",
+            "agentsPanelBackground": "#191a1b",
+            "agentsPanelBorder": "#2a2b2c",
             "statusBarBackground": "#222221",
+            "statusBarInactiveBackground": "#121314",
             "statusBarBorder": "rgba(0, 0, 0, 0)",
             "statusBarNoFolderBackground": "#222221",
             "windowBorder": "rgba(0, 0, 0, 0)"
@@ -88,22 +103,54 @@
             "sideBarSide": "right",
             "editorPartMinWidth": 220,
             "titleBarHeight": 30,
-            "activityBarWidth": 48,
-            "sideBarWidth": 173,
+            "activityBarWidth": 52,
+            "sideBarWidth": 0,
             "auxiliaryBarWidth": 0,
-            "statusBarHeight": 22,
-            "windowBorder": false
+            "statusBarHeight": 28,
+            "windowBorder": false,
+            "modernUI": true,
+            "modernUICompact": false,
+            "panelSpacing": 4,
+            "partBounds": {
+                "activityBar": {
+                    "top": 30,
+                    "left": 1356,
+                    "width": 44,
+                    "height": 772,
+                    "cornerRadius": 8,
+                    "outerEdges": {
+                        "left": false,
+                        "right": true,
+                        "top": true,
+                        "bottom": true
+                    }
+                },
+                "editor": {
+                    "top": 30,
+                    "left": 4,
+                    "width": 1348,
+                    "height": 772,
+                    "cornerRadius": 8,
+                    "outerEdges": {
+                        "left": true,
+                        "right": false,
+                        "top": true,
+                        "bottom": true
+                    }
+                }
+            }
         }
     },
     "windowsState": {
         "lastActiveWindow": {
-            "backupPath": "/home/alice/.config/Code/Backups/1792680091955",
+            "backupPath": "/home/alice/.config/Code/Backups/1798104182313",
             "uiState": {
                 "mode": 1,
-                "x": 0,
-                "y": 0,
-                "width": 692,
-                "height": 834
+                "x": 16,
+                "y": 10,
+                "width": 1404,
+                "height": 834,
+                "alwaysOnTop": false
             }
         },
         "openedWindows": []
@@ -279,5 +326,6 @@
                 }
             }
         }
-    }
+    },
+    "keyboardLayout.waylandKeymap": true
 }

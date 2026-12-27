@@ -18,7 +18,6 @@
           ibm-plex
 
           # sans serif
-          # helvetica-neue-lt-std #disabled in favor of 'helveticaFixed'
 
           # monospace
           # ioskeley-mono.normal-NF #disabled cause kitty literally suffers with ligatures on this for some reason

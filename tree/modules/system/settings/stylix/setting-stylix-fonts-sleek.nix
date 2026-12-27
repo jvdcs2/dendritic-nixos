@@ -33,9 +33,13 @@
           name = "Source Serif 4";
         };
 
+        # sansSerif = {
+        #   package = helveticaFixed;
+        #   name = "HelveticaNeueLT Std Med";
+        # };
         sansSerif = {
-          package = helveticaFixed;
-          name = "HelveticaNeueLT Std Med";
+          package = pkgs.google-fonts.override {fonts = ["Archivo"];};
+          name = "Archivo";
         };
 
         monospace = {
